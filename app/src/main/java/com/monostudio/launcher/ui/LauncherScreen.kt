@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -39,6 +41,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -66,6 +70,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monostudio.launcher.data.LaunchableApp
+import com.monostudio.launcher.data.StudioProject
+import com.monostudio.launcher.data.StudioProjectStore
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -77,12 +83,16 @@ fun LauncherScreen(
     apps: List<LaunchableApp>,
     isLoading: Boolean,
     isDefaultHome: Boolean,
+    projectStore: StudioProjectStore,
     onRequestDefaultHome: () -> Unit,
     onOpenApp: (LaunchableApp) -> Unit
 ) {
     var showDrawer by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var screen by remember { mutableStateOf("home") }
+    var projects by remember { mutableStateOf(projectStore.allProjects()) }
+    var currentProject by remember { mutableStateOf<StudioProject?>(null) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -101,7 +111,52 @@ fun LauncherScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        bottomBar = {
+            if (!showDrawer) {
+                NavigationBar(containerColor = Color(0xFF0C0C0C)) {
+                    NavigationBarItem(
+                        selected = screen == "home",
+                        onClick = { screen = "home" },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                        label = { Text("الرئيسية") }
+                    )
+                    NavigationBarItem(
+                        selected = showDrawer,
+                        onClick = { showDrawer = true },
+                        icon = { Icon(Icons.Filled.Apps, contentDescription = null) },
+                        label = { Text("التطبيقات") }
+                    )
+                    NavigationBarItem(
+                        selected = screen == "studio",
+                        onClick = {
+                            val project = projectStore.allProjects().firstOrNull()
+                                ?: projectStore.createProject("تصميم جديد")
+                            projects = projectStore.allProjects()
+                            currentProject = project
+                            screen = "studio"
+                        },
+                        icon = { Icon(Icons.Filled.Brush, contentDescription = null) },
+                        label = { Text("الاستوديو") }
+                    )
+                    NavigationBarItem(
+                        selected = screen == "projects",
+                        onClick = {
+                            projects = projectStore.allProjects()
+                            screen = "projects"
+                        },
+                        icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                        label = { Text("المشاريع") }
+                    )
+                    NavigationBarItem(
+                        selected = screen == "settings",
+                        onClick = { screen = "settings" },
+                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                        label = { Text("الإعدادات") }
+                    )
+                }
+            }
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -124,6 +179,46 @@ fun LauncherScreen(
                         searchQuery = ""
                     },
                     onOpenApp = onOpenApp
+                )
+            } else if (screen == "studio" && currentProject != null) {
+                CreativeStudioScreen(
+                    initialProject = currentProject!!,
+                    onBack = {
+                        currentProject?.let { projectStore.saveProject(it) }
+                        projects = projectStore.allProjects()
+                        currentProject = null
+                        screen = "projects"
+                    },
+                    onSave = { project ->
+                        projectStore.saveProject(project)
+                        currentProject = project
+                        projects = projectStore.allProjects()
+                    }
+                )
+            } else if (screen == "projects") {
+                ProjectsScreen(
+                    projects = projects,
+                    onBack = { screen = "home" },
+                    onCreate = { name ->
+                        val project = projectStore.createProject(name)
+                        projects = projectStore.allProjects()
+                        currentProject = project
+                        screen = "studio"
+                    },
+                    onOpen = { project ->
+                        currentProject = project
+                        screen = "studio"
+                    },
+                    onDelete = { project ->
+                        projectStore.deleteProject(project.id)
+                        projects = projectStore.allProjects()
+                    }
+                )
+            } else if (screen == "settings") {
+                LauncherSettingsScreen(
+                    isDefaultHome = isDefaultHome,
+                    onBack = { screen = "home" },
+                    onRequestDefaultHome = onRequestDefaultHome
                 )
             } else {
                 HomeScreen(

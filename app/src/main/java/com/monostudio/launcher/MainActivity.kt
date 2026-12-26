@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.monostudio.launcher.data.AppCatalog
 import com.monostudio.launcher.data.LaunchableApp
+import com.monostudio.launcher.data.StudioProjectStore
 import com.monostudio.launcher.ui.LauncherScreen
 import com.monostudio.launcher.ui.MonoStudioTheme
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
             MonoStudioTheme {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
+                val projectStore = remember(context) { StudioProjectStore(context) }
                 var apps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
                 var isLoading by remember { mutableStateOf(true) }
                 var isDefaultHome by remember { mutableStateOf(isDefaultHomeApp()) }
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
                     apps = apps,
                     isLoading = isLoading,
                     isDefaultHome = isDefaultHome,
+                    projectStore = projectStore,
                     onRequestDefaultHome = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             val roleManager = getSystemService(RoleManager::class.java)
